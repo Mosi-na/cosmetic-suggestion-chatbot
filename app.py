@@ -4,11 +4,17 @@ import requests
 from flask import Flask, render_template, request, jsonify
 
 app = Flask(__name__)
+from flask_cors import CORS
+CORS(app)
 
 # Configuration
 from dotenv import load_dotenv
 load_dotenv()
 API_KEY = os.getenv("API_KEY")
+if not API_KEY:
+    print("WARNING: API_KEY not found in environment!", flush=True)
+else:
+    print(f"API_KEY loaded: {API_KEY[:5]}...", flush=True)
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -56,6 +62,7 @@ def chat():
     state = data.get('state', {})
 
     # 1. Retrieve Context
+    print(f"Received message: {user_message}", flush=True)
     retrieved_items = RAGEngine.retrieve(user_message)
     context_str = json.dumps(retrieved_items, indent=2)
 
@@ -90,7 +97,9 @@ def chat():
     }
 
     try:
-        response = requests.post(OPENROUTER_URL, headers=headers, json=payload)
+        print("Calling OpenRouter...", flush=True)
+        response = requests.post(OPENROUTER_URL, headers=headers, json=payload, timeout=30)
+        print(f"OpenRouter response status: {response.status_code}", flush=True)
         response.raise_for_status()
         llm_data = response.json()
         reply = llm_data['choices'][0]['message']['content']
